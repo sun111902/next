@@ -233,7 +233,8 @@ export default function Planner() {
       if (res.data.generation_mode === 'offline_template') {
         alert('외부 AI 없이 기본 서식으로 초안을 만들었어요. 입력하신 주제에 맞춰 작성했지만, 실제 현황과 목표는 문서에서 확인하고 수정해 주세요.')
       } else if (res.data.generation_mode === 'offline_fallback') {
-        alert('AI 연결 또는 응답에 문제가 있어 기본 서식으로 초안을 만들었어요. 입력하신 주제에 맞춰 작성했지만, 실제 현황과 목표는 문서에서 확인하고 수정해 주세요.')
+        const reason = res.data.generation_error ? `\n원인: ${res.data.generation_error}` : ''
+        alert(`AI 응답이 없어 기본 서식으로 초안을 만들었어요.${reason}\n입력하신 주제에 맞춰 작성했지만, 실제 현황과 목표는 문서에서 확인하고 수정해 주세요.`)
       }
     } catch (err) {
       alert(planaGenerateErrText(err))

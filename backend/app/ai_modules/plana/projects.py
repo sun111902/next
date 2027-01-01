@@ -3,10 +3,14 @@ import logging
 import re
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
-from openai import OpenAIError
+from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAIError
 from sqlalchemy.orm import Session
 
-from app.ai_modules.plana.ai_runtime import get_plana_ai_runtime, my_project
+from app.ai_modules.plana.ai_runtime import (
+    PLANA_AI_REQUEST_TIMEOUT_SECONDS,
+    get_plana_ai_runtime,
+    my_project,
+)
 from app.ai_modules.plana.db import get_plana_db as get_db
 from app.ai_modules.plana.models import (
     Project, to_dict, load_org, DEFAULT_APPROVERS, SCHEDULE_STATUS,
@@ -198,6 +202,25 @@ def build_offline_plan(text):
     }
 
 
+def offline_fallback_reason(exc):
+    if isinstance(exc, APITimeoutError):
+        return f"AI 응답이 {int(PLANA_AI_REQUEST_TIMEOUT_SECONDS)}초 안에 오지 않았습니다."
+    if isinstance(exc, APIConnectionError):
+        return "AI 서버에 연결할 수 없습니다. 백엔드 인터넷 연결을 확인해 주세요."
+    if isinstance(exc, APIStatusError):
+        status = exc.status_code
+        if status in (401, 403):
+            return f"AI 인증 또는 모델 사용 권한 오류 (HTTP {status}). API 키와 모델 권한을 확인해 주세요."
+        if status == 404:
+            return "AI 모델을 찾을 수 없습니다 (HTTP 404). Model 설정의 모델명을 확인해 주세요."
+        if status == 429:
+            return "AI 사용 한도에 도달했습니다 (HTTP 429). 공급자 계정의 한도나 결제를 확인해 주세요."
+        return f"AI 서비스 요청 오류 (HTTP {status}). Model 설정과 백엔드 로그를 확인해 주세요."
+    if isinstance(exc, json.JSONDecodeError):
+        return "AI 응답 형식을 읽지 못했습니다. Model 설정에서 다른 텍스트 모델을 선택해 주세요."
+    return "AI 요청 처리 중 오류가 발생했습니다. 백엔드 로그를 확인해 주세요."
+
+
 @router.post("/generate")
 def generate(
     req: IdeaRequest,
@@ -213,6 +236,7 @@ def generate(
 
     rt = get_plana_ai_runtime(core_db, user.id)
     generation_mode = "offline_template"
+    generation_error = None
     if rt.mock:
         data = build_offline_plan(text)
     else:
@@ -230,6 +254,7 @@ def generate(
             )
             data = build_offline_plan(text)
             generation_mode = "offline_fallback"
+            generation_error = offline_fallback_reason(exc)
 
     # 문서 정보: 회사명·작성부서·작성자는 사용자가 직접 입력하므로 빈칸으로 시작해요
     org = {"company": "", "dept": "", "author": "",
@@ -243,7 +268,10 @@ def generate(
                   team="", user_id=user.id,
                   org_info=json.dumps(org, ensure_ascii=False))
     db.add(row); db.commit(); db.refresh(row)
-    return {**to_dict(row), "generation_mode": generation_mode}
+    response = {**to_dict(row), "generation_mode": generation_mode}
+    if generation_error:
+        response["generation_error"] = generation_error
+    return response
 
 
 def digits_of(text):
