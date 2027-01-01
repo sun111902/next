@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from app.core.config import BACKEND_DIR, Settings
 
 ENV_EXAMPLE = BACKEND_DIR / ".env-example"
-REQUIRED_SECRETS = ("OPENAI_API_KEY", "JWT_SECRET_KEY", "ADMIN_PASSWORD")
+REQUIRED_SECRETS = ("JWT_SECRET_KEY", "ADMIN_PASSWORD")
 
 
 def _read_example() -> dict[str, str]:
@@ -52,6 +52,20 @@ def test_env_example_required_secrets_remain_unusable_placeholders(field):
         Settings(_env_file=None, **values)
 
     assert field in str(error.value)
+
+
+def test_env_example_allows_an_empty_openai_key():
+    example = _read_example()
+    values = {
+        **example,
+        "OPENAI_API_KEY": "",
+        "JWT_SECRET_KEY": "pytest-secret-only",
+        "ADMIN_PASSWORD": "pytest-password-only",
+    }
+
+    settings = Settings(_env_file=None, **values)
+
+    assert settings.OPENAI_API_KEY == ""
 
 
 def test_env_example_contains_no_usable_credentials():

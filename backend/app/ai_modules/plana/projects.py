@@ -1,7 +1,9 @@
 import json
+import logging
 import re
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
+from openai import OpenAIError
 from sqlalchemy.orm import Session
 
 from app.ai_modules.plana.ai_runtime import get_plana_ai_runtime, my_project
@@ -18,6 +20,7 @@ from app.db.database import get_db as get_core_db
 from app.models.user import User
 
 router = APIRouter(prefix="/projects", tags=["plana-projects"])
+logger = logging.getLogger(__name__)
 
 # AI 에게 주는 지시문 (이 글을 고치면 기획서의 내용과 말투가 바뀝니다)
 PLANNER_PROMPT = """너는 회사 기획팀에서 10년 일한 업무 기획 전문가야.
@@ -158,6 +161,43 @@ def count_rows(text):
     return len([line for line in (text or "").splitlines() if line.strip()])
 
 
+def build_offline_plan(text):
+    """Create an editable starter plan without calling an external AI service."""
+    title = clean_title("", text)
+    return {
+        "title": title,
+        "overview": (
+            f"본 과제는 '{title}'을(를) 추진하기 위한 실행 계획입니다. "
+            "먼저 현재 업무 절차와 이용자 요구를 확인하고, 확인된 문제를 기준으로 개선 범위를 정합니다. "
+            "담당 부서와 협의해 8주 동안 계획 수립과 시범 적용을 진행합니다. "
+            "시범 전후의 처리 시간과 오류 건수를 비교해 효과를 확인하고, 결과에 따라 확대 여부를 결정합니다."
+        ),
+        "market_analysis": (
+            "■ 내부 현황: 현재 절차, 처리 시간, 오류·재작업 건수와 담당자 의견을 확인해 기준선을 정합니다.\n"
+            "■ 외부 환경: 관련 제도·기술·업무 방식의 최근 변화를 담당자가 조사해 반영합니다.\n"
+            "■ 벤치마킹: 유사 조직의 공개 사례나 내부 우수 사례를 찾아 적용 가능한 방법을 비교합니다.\n"
+            "■ 시사점: 확인된 자료를 바탕으로 우선 개선 과제와 시범 적용 범위를 정합니다."
+        ),
+        "schedule": (
+            "1주차: 현재 업무 절차와 관련 자료를 모으고 담당자 의견을 확인합니다.\n"
+            "2주차: 처리 시간과 오류 등 현황 기준선을 정리하고 개선 목표를 협의합니다.\n"
+            "3주차: 개선 대안과 필요한 인력·예산·도구를 비교해 추진안을 작성합니다.\n"
+            "4주차: 역할과 세부 일정, 점검 지표를 확정하고 결재를 받습니다.\n"
+            "5주차: 정한 범위에서 개선안을 시범 적용하고 진행 상황을 기록합니다.\n"
+            "6주차: 시범 결과와 이용자 의견을 수집해 목표 지표와 비교합니다.\n"
+            "7주차: 확인된 문제를 보완하고 확대 적용에 필요한 조건을 정리합니다.\n"
+            "8주차: 성과와 남은 과제를 정리해 보고하고 후속 추진 여부를 결정합니다."
+        ),
+        "expected_effect": (
+            "- 처리 시간 단축 목표: 현황 기준선을 측정한 뒤 실행 가능한 목표치를 확정합니다.\n"
+            "- 오류·재작업 감소 목표: 시범 전후 건수를 비교해 개선 목표를 확정합니다.\n"
+            "- 업무 절차와 담당 역할을 정리해 인수인계와 협업을 쉽게 합니다.\n"
+            "- 시범 결과를 근거로 후속 개선과 확대 적용 여부를 판단합니다."
+        ),
+        "approvers": ["담당", "팀장", "본부장", "임원"],
+    }
+
+
 @router.post("/generate")
 def generate(
     req: IdeaRequest,
@@ -172,22 +212,24 @@ def generate(
         raise HTTPException(status_code=400, detail=f"{MAX_REQUEST}자 이내로 적어 주세요. (지금 {len(text)}자)")
 
     rt = get_plana_ai_runtime(core_db, user.id)
+    generation_mode = "offline_template"
     if rt.mock:
-        short = text.splitlines()[0][:20]
-        data = {
-            "title": short,
-            "overview": f"'{short}' 업무를 체계적으로 개선하기 위한 기획입니다. 현재 업무의 문제를 정리하고 8주 안에 개선안을 만들어 적용하는 것이 목표입니다. (테스트용 가짜 답변)",
-            "market_analysis": "■ 내부 현황: 현재 업무 방식의 문제를 정리합니다.\n■ 외부 환경: 업계 흐름과 제도 변화를 살펴봅니다.\n■ 벤치마킹: 잘하는 방식을 참고합니다.\n■ 시사점: 우선 개선할 부분을 정합니다. (테스트용)",
-            "schedule": "1주차: 현황 파악과 문제 정리\n2주차: 개선 방향 수립\n3주차: 세부 계획 작성\n4주차: 필요한 자료와 시스템 준비\n5주차: 시범 적용\n6주차: 시범 결과 점검\n7주차: 보완과 확대 적용\n8주차: 성과 정리와 임원 보고",
-            "expected_effect": "- 업무 처리 시간 20% 단축을 목표로 합니다.\n- 오류와 재작업 감소를 기대합니다.\n- 담당자 간 업무 기준이 통일됩니다. (테스트용)",
-            "approvers": ["담당", "팀장", "본부장", "임원"],
-        }
+        data = build_offline_plan(text)
     else:
-        res = rt.client.chat.completions.create(
-            model=rt.model, response_format={"type": "json_object"}, temperature=0.6,
-            messages=[{"role": "system", "content": PLANNER_PROMPT + build_knowledge(text)},
-                      {"role": "user", "content": f"업무 요청 내용: {text}"}])
-        data = json.loads(res.choices[0].message.content)
+        try:
+            res = rt.client.chat.completions.create(
+                model=rt.model, response_format={"type": "json_object"}, temperature=0.6,
+                messages=[{"role": "system", "content": PLANNER_PROMPT + build_knowledge(text)},
+                          {"role": "user", "content": f"업무 요청 내용: {text}"}])
+            data = json.loads(res.choices[0].message.content)
+            generation_mode = "ai"
+        except (OpenAIError, json.JSONDecodeError) as exc:
+            logger.warning(
+                "PLANA AI generation failed; using offline template (%s)",
+                type(exc).__name__,
+            )
+            data = build_offline_plan(text)
+            generation_mode = "offline_fallback"
 
     # 문서 정보: 회사명·작성부서·작성자는 사용자가 직접 입력하므로 빈칸으로 시작해요
     org = {"company": "", "dept": "", "author": "",
@@ -201,7 +243,7 @@ def generate(
                   team="", user_id=user.id,
                   org_info=json.dumps(org, ensure_ascii=False))
     db.add(row); db.commit(); db.refresh(row)
-    return to_dict(row)
+    return {**to_dict(row), "generation_mode": generation_mode}
 
 
 def digits_of(text):

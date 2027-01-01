@@ -86,7 +86,7 @@ def get_plana_ai_runtime(core_db: Session, user_id: int) -> PlanaAIRuntime:
         api_key = plana_openai_api_key(settings)
         base_url = (settings.OPENAI_BASE_URL or "").strip() or None
 
-    if not api_key:
+    if not api_key or (provider != "custom" and not settings.is_key_configured(api_key)):
         return PlanaAIRuntime(mock=True, provider=provider, model=model, client=None)
 
     client_kwargs = {"api_key": api_key}

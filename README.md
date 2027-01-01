@@ -290,6 +290,10 @@ Copy-Item frontend\.env-example frontend\.env
 
 ## 5. 설치 및 실행 방법 (Windows PowerShell 기준)
 
+### 한 번에 실행 (Windows)
+
+최초 설정과 패키지 설치를 마친 뒤 프로젝트 폴더의 `runapp.bat`을 더블클릭하면 백엔드와 프런트엔드가 각각 새 창에서 실행되고 브라우저가 열립니다. 서버를 종료하려면 두 실행 창을 닫으세요.
+
 ### 5.1 Backend 가상환경 구축 및 실행
 
 ```powershell

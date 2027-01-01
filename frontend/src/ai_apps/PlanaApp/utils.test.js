@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { calcScore, errText, parseSchedule, parseTeam, toLines } from './utils.js';
+import { calcScore, errText, parseSchedule, parseTeam, planaGenerateErrText, toLines } from './utils.js';
 
 test('toLines, parseSchedule, and parseTeam parse Korean plan lines cleanly', () => {
   assert.deepEqual(toLines('  첫 줄 \n\n  둘째 줄  '), ['첫 줄', '둘째 줄']);
@@ -41,4 +41,16 @@ test('errText extracts string detail or returns default Korean fallback', () => 
   assert.equal(errText({ response: { data: { detail: '입력 오류' } } }), '입력 오류');
   assert.equal(errText({ response: { data: { detail: ['array'] } } }), '요청에 실패했어요. 백엔드가 켜져 있는지 확인해 주세요.');
   assert.equal(errText({}), '요청에 실패했어요. 백엔드가 켜져 있는지 확인해 주세요.');
+});
+
+test('planaGenerateErrText shows backend details and distinguishes server errors from connection failures', () => {
+  assert.equal(planaGenerateErrText({ response: { data: { detail: '모델 권한을 확인해 주세요.' } } }), '모델 권한을 확인해 주세요.');
+  assert.equal(
+    planaGenerateErrText({ response: { status: 500, data: { detail: 'Internal Server Error' } } }),
+    '기획서 생성 요청이 실패했어요 (HTTP 500). 백엔드 터미널에서 같은 시각의 오류를 확인해 주세요.',
+  );
+  assert.equal(
+    planaGenerateErrText({}),
+    '백엔드에 연결하지 못했어요. 백엔드 서버가 켜져 있는지 확인해 주세요.',
+  );
 });

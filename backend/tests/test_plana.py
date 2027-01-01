@@ -1,5 +1,8 @@
 import pytest
+from types import SimpleNamespace
+from openai import OpenAIError
 
+from app.ai_modules.plana import projects as plana_projects
 from app.ai_modules.plana.db import reset_plana_engine
 
 
@@ -54,6 +57,10 @@ def test_plana_service_registered_and_isolated_per_user(client):
     proj = gen.json()
     assert proj["id"] > 0
     assert "자동화" in proj["idea"]
+    assert proj["generation_mode"] == "offline_template"
+    assert "자동화" in proj["overview"]
+    assert "테스트용 가짜 답변" not in proj["overview"]
+    assert len(proj["schedule"].splitlines()) == 8
 
     # 3) Per-user isolation: user B cannot see or edit user A's project
     list_b = client.get("/api/plana/projects", headers=headers_b)
@@ -100,6 +107,36 @@ def test_plana_service_registered_and_isolated_per_user(client):
     )
     assert analysis.status_code == 200
     assert analysis.json()["ok"] is True
+
+
+def test_plana_generation_falls_back_when_provider_rejects_the_key(client, monkeypatch):
+    headers = _register_and_login(client, "plana_provider_failure")
+
+    class FailedCompletions:
+        def create(self, **kwargs):
+            raise OpenAIError("simulated authentication failure")
+
+    runtime = SimpleNamespace(
+        mock=False,
+        model="test-model",
+        client=SimpleNamespace(
+            chat=SimpleNamespace(completions=FailedCompletions())
+        ),
+    )
+    monkeypatch.setattr(
+        plana_projects, "get_plana_ai_runtime", lambda core_db, user_id: runtime
+    )
+
+    response = client.post(
+        "/api/plana/projects/generate",
+        json={"idea": "고객 문의 처리 개선"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["generation_mode"] == "offline_fallback"
+    assert "고객 문의 처리 개선" in response.json()["overview"]
+    assert len(response.json()["schedule"].splitlines()) == 8
 
 
 def test_tutor_does_not_edit_a_project_that_is_not_open(client):

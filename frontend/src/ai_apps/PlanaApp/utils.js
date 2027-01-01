@@ -42,3 +42,14 @@ export const errText = (err) => {
   const d = err.response?.data?.detail
   return typeof d === 'string' ? d : '요청에 실패했어요. 백엔드가 켜져 있는지 확인해 주세요.'
 }
+
+export const planaGenerateErrText = (err) => {
+  const detail = err.response?.data?.detail
+  if (typeof detail === 'string' && detail !== 'Internal Server Error') return detail
+
+  const status = err.response?.status
+  if (status) {
+    return `기획서 생성 요청이 실패했어요 (HTTP ${status}). 백엔드 터미널에서 같은 시각의 오류를 확인해 주세요.`
+  }
+  return '백엔드에 연결하지 못했어요. 백엔드 서버가 켜져 있는지 확인해 주세요.'
+}

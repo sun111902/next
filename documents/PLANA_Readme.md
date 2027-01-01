@@ -54,6 +54,8 @@ frontend/src/ai_apps/PlanaApp/
 | `PLANA_DATABASE_URL` | 전용 DB URL 개별 지정 | 미지정 시 `SERVICE_DB_DIR/plana.db` |
 | `OPENAI_MOCK_MODE` | 모의(Mock) 모드 여부 | `true` 시 API 호출 없이 테스트 응답 및 규칙 점검 동작 |
 
+키가 없거나 AI 호출에 실패하면 기획서 생성은 외부 API 없이 주제 기반 기본 서식으로 대체됩니다. 이 초안은 AI 답변이 아니며 화면에서 실제 현황과 목표를 확인해 수정해야 합니다.
+
 ### 기타 설정
 - 상단 헤더 **`Model 설정`** 모달에서 `PLANA`의 텍스트 모델과 공급자(`OpenAI`, `NVIDIA`, `Custom`)를 자유롭게 변경할 수 있습니다.
 - 포털 JWT 로그인 계정의 `user_id` 기준으로 기획서와 AI Tutor 대화 기록이 사용자별로 완전 격리됩니다.

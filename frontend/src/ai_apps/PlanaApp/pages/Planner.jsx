@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useDispatch, useSelector, setMenu, setProject } from '../store'
 import apiClient from '../../../api/client'
-import { errText } from '../utils'
+import { errText, planaGenerateErrText } from '../utils'
 import { savePdf } from '../savepdf'
 import { saveWord } from '../saveWord'
 import TopNav from '../components/TopNav'
@@ -230,8 +230,13 @@ export default function Planner() {
       setDetail(true)                          // 방금 만든 기획서는 바로 열어 보여줘요
       dispatch(setMenu('기획서 생성'))
       loadHistory()
-    } catch {
-      alert('기획서를 만들지 못했어요. 백엔드(uvicorn)가 켜져 있는지 확인해 주세요.')
+      if (res.data.generation_mode === 'offline_template') {
+        alert('외부 AI 없이 기본 서식으로 초안을 만들었어요. 입력하신 주제에 맞춰 작성했지만, 실제 현황과 목표는 문서에서 확인하고 수정해 주세요.')
+      } else if (res.data.generation_mode === 'offline_fallback') {
+        alert('AI 연결 또는 응답에 문제가 있어 기본 서식으로 초안을 만들었어요. 입력하신 주제에 맞춰 작성했지만, 실제 현황과 목표는 문서에서 확인하고 수정해 주세요.')
+      }
+    } catch (err) {
+      alert(planaGenerateErrText(err))
     }
     setLoading(false)
   }

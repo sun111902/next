@@ -21,8 +21,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Required secrets (no default fallback allowed)
-    OPENAI_API_KEY: str
+    # OpenAI is optional: NVIDIA, custom providers, and offline PLANA generation can run without it.
+    OPENAI_API_KEY: str = ""
     JWT_SECRET_KEY: str
     ADMIN_PASSWORD: str
 
@@ -122,7 +122,7 @@ class Settings(BaseSettings):
     # Kakao Local API (Smart Scheduler store/reservation phone & address lookup)
     KAKAO_REST_API_KEY: str = ""
 
-    @field_validator("OPENAI_API_KEY", "JWT_SECRET_KEY", "ADMIN_PASSWORD")
+    @field_validator("JWT_SECRET_KEY", "ADMIN_PASSWORD")
     @classmethod
     def validate_required_secret(cls, v: str, info) -> str:
         val = (v or "").strip()
@@ -134,6 +134,11 @@ class Settings(BaseSettings):
                     f"{info.field_name} still uses a placeholder value from .env-example"
                 )
         return val
+
+    @field_validator("OPENAI_API_KEY")
+    @classmethod
+    def normalize_optional_openai_key(cls, v: str) -> str:
+        return (v or "").strip()
 
     @property
     def cors_origins_list(self) -> list[str]:

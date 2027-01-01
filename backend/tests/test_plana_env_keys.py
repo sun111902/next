@@ -19,7 +19,15 @@ def clean_plana_keys(monkeypatch):
 
 
 def _settings(**kw):
-    base = dict(OPENAI_MOCK_MODE=False, OPENAI_API_KEY="common-key", OPENAI_DEFAULT_MODEL="common-model", OPENAI_BASE_URL="")
+    base = dict(
+        OPENAI_MOCK_MODE=False,
+        OPENAI_API_KEY="common-key",
+        OPENAI_DEFAULT_MODEL="common-model",
+        OPENAI_BASE_URL="",
+        is_key_configured=lambda key: bool(key) and not key.startswith(
+            ("change-this-", "sk-your-openai-api-key-here", "nvapi-your-nvidia-api-key-here")
+        ),
+    )
     base.update(kw)
     return SimpleNamespace(**base)
 
