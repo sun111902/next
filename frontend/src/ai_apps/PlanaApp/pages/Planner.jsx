@@ -499,9 +499,9 @@ export default function Planner() {
   //  sheet: 가운데 문서
   const renderSheetPage = (sheet) => (
     <section>
-      <div className="flex justify-between items-center gap-3 mb-4 flex-wrap">
+      <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 mb-4 flex-wrap">
         {/* ← 목록 + 제목 (제목은 문서 안에서 고쳐요) */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto">
           <button onClick={backToList}
             className="shrink-0 bg-indigo-600 text-white text-sm font-bold px-4 py-2 rounded-xl hover:bg-indigo-700 transition">
             ← 목록
@@ -510,7 +510,7 @@ export default function Planner() {
         </div>
 
         {/* 버튼 줄: 보기 상태 / 수정 상태 */}
-        <div className="flex gap-2 shrink-0">
+        <div className="flex gap-2 shrink-0 w-full sm:w-auto justify-end flex-wrap">
           {editing ? (
             <>
               <button onClick={cancelEdit} disabled={savingEdit}
@@ -581,8 +581,8 @@ export default function Planner() {
   return (
     <>
       {/* 화면 전체 (인쇄할 때는 숨기고 PrintReport 만 보여줘요) */}
-      <div className="min-h-screen bg-[#efece6] text-[#1f1d2b] print:hidden">
-        <div className="max-w-7xl mx-auto p-5 flex flex-col gap-5">
+      <div className="plana-shell min-h-screen bg-[#efece6] text-[#1f1d2b] print:hidden">
+        <div className="max-w-7xl mx-auto p-3 sm:p-5 flex flex-col gap-3 sm:gap-5">
           <TopNav />
 
           {/* 메뉴를 옮길 때마다 아래에서 살짝 올라오며 나타나요 */}

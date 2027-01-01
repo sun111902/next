@@ -16,7 +16,7 @@ export default function TopNav() {
   const activeMenu = useSelector((s) => s.plana.activeMenu)
 
   return (
-    <header className="bg-[#fcfbfa] px-[60px] py-4 flex items-center gap-5">
+    <header className="bg-[#fcfbfa] px-3 sm:px-[60px] py-3 sm:py-4 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-5">
       {/* 로고 */}
       <div className="shrink-0 flex items-center gap-2">
         <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-black text-sm flex items-center justify-center">
@@ -26,7 +26,7 @@ export default function TopNav() {
       </div>
 
       {/* 메뉴 알약 */}
-      <nav className="flex-1 min-w-0 overflow-x-auto bg-indigo-50 rounded-full flex items-center gap-1.5">
+      <nav className="w-full sm:flex-1 min-w-0 overflow-x-auto bg-indigo-50 rounded-full flex items-center gap-1.5">
         {MENUS.map((m) => {
           const active = activeMenu === m
           return (

@@ -10,6 +10,38 @@ test.describe('PLANA App E2E Spec (app-16)', () => {
     resetTestDb();
   });
 
+  test('uses a mobile-friendly layout without horizontal page overflow', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const user = {
+      username: 'plana_mobile_user',
+      name: '플라나모바일',
+      email: 'plana_mobile@example.com',
+      password: 'Password!123',
+    };
+    await registerUserViaApi(request, user);
+    await loginViaUI(page, { username: user.username, password: user.password });
+
+    await page.getByTestId('service-icon-app-16').click();
+    const prereqProceed = page.getByTestId('prereq-proceed-btn');
+    if (await prereqProceed.isVisible({ timeout: 500 }).catch(() => false)) {
+      await prereqProceed.click();
+    }
+
+    await expect(page).toHaveURL(/\/apps\/app-16/);
+    await expect(page.getByTestId('plana-app')).toBeVisible();
+
+    const hasHorizontalOverflow = await page.evaluate(() => {
+      const app = document.querySelector('[data-testid="plana-app"]');
+      if (!app) return true;
+      return app.scrollWidth > app.clientWidth + 1;
+    });
+    expect(hasHorizontalOverflow).toBe(false);
+  });
+
   test('mounts PLANA, generates a business plan, opens tabs, and opens AI Tutor', async ({
     page,
     request,

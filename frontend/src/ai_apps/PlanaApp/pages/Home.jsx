@@ -167,9 +167,9 @@ export default function Home({ history, loading, onGenerate, onOpen, onDelete, o
   return (
     <div className="flex flex-col gap-4">
       {/* 윗줄: 기획 요청 입력 / 오늘 할 일 / D-day */}
-      <div className="stagger grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* 인사 + 기획 요청 입력칸 */}
-        <div className="lift col-span-2 bg-indigo-600 text-white rounded-[28px] p-6 flex flex-col gap-2 min-h-56">
+        <div className="lift sm:col-span-2 bg-indigo-600 text-white rounded-[28px] p-4 sm:p-6 flex flex-col gap-2 min-h-56">
           <h1 className="text-3xl font-black leading-snug">
             안녕하세요 👋<br />어떤 업무를 기획할까요?
           </h1>
@@ -205,9 +205,9 @@ export default function Home({ history, loading, onGenerate, onOpen, onDelete, o
       </div>
 
       {/* 아랫줄: 최근 프로젝트 + 큰 AI Tutor */}
-      <div className="stagger grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         {/* 최근 프로젝트 */}
-        <div className="lift col-span-2 lg:col-span-3 bg-white border-2 border-indigo-200 rounded-[28px] p-6 min-h-64">
+        <div className="lift sm:col-span-2 lg:col-span-3 bg-white border-2 border-indigo-200 rounded-[28px] p-4 sm:p-6 min-h-64">
           <h2 className="font-bold mb-2">최근 프로젝트</h2>
           {history.length === 0 ? (
             <p className="text-sm text-slate-500 py-6">아직 만든 기획서가 없어요. 위 입력칸에 기획할 업무를 적어 보세요.</p>
@@ -231,7 +231,7 @@ export default function Home({ history, loading, onGenerate, onOpen, onDelete, o
 
         {/* AI Tutor 타일 (크게): 누르면 오른쪽에서 대화창이 열려요 */}
         <button onClick={onOpenTutor}
-          className="lift col-span-2 bg-gradient-to-br from-indigo-200 to-indigo-100 rounded-[28px] p-6 min-h-64 flex flex-col gap-3 text-left">
+          className="lift sm:col-span-2 bg-gradient-to-br from-indigo-200 to-indigo-100 rounded-[28px] p-4 sm:p-6 min-h-64 flex flex-col gap-3 text-left">
           <span className="font-bold text-xl text-indigo-900 flex items-center gap-2">💬 AI Tutor</span>
           {lastChats.length === 0 ? (
             <span className="text-sm text-indigo-900/80 mt-1">일정이나 담당자를 말로 추가해 보세요.</span>

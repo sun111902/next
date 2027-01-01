@@ -17,7 +17,7 @@ export default function PlanaApp() {
   return (
     <div
       data-testid="plana-app"
-      className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm"
+      className="plana-app w-full max-w-full rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm"
     >
       <PlanaProvider>
         <Planner user={planaUser} onLogout={() => {}} />
