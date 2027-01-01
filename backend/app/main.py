@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
+import anyio.to_thread
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -17,6 +18,8 @@ from app.routers import admin, ai_apps, ai_settings, announcements, assistant, a
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # DB를 기다리는 요청이 몰려도 첫 화면 파일을 보낼 스레드가 남도록 기본값(40)보다 늘린다.
+    anyio.to_thread.current_default_thread_limiter().total_tokens = 100
     Base.metadata.create_all(bind=engine)
     if str(engine.url).startswith("sqlite"):
         with engine.begin() as conn:
@@ -99,7 +102,7 @@ app.include_router(life_doc_router)
 
 
 @app.get("/api/health")
-def health_check():
+async def health_check():
     return {"status": "ok"}
 
 

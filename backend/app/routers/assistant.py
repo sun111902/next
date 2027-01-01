@@ -2,6 +2,7 @@ import asyncio
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.core.openai_client import use_active_ai_config
@@ -38,6 +39,18 @@ def _load_active_ai_config(db: Session, user_id: int):
     return build_active_ai_config(db, user_id, service_key="assistant")
 
 
+def _load_chat_context(db: Session, user_id: int):
+    """DB에서 서비스 목록과 AI 설정을 읽는다 (이벤트 루프를 막지 않도록 스레드에서 실행)."""
+    active_services = (
+        db.query(AIService.slug, AIService.name)
+        .filter(AIService.is_active.is_(True))
+        .order_by(AIService.default_order.asc())
+        .all()
+    )
+    service_names = [format_service_display_name(row[0], row[1]) for row in active_services]
+    return service_names, _load_active_ai_config(db, user_id)
+
+
 @router.get("/history", response_model=AssistantHistoryResponse)
 async def get_assistant_history(
     current_user: User = Depends(get_current_user),
@@ -72,31 +85,36 @@ async def get_assistant_greeting(
         x_real_ip=request.headers.get("x-real-ip"),
         remote_host=request.client.host if request.client else None,
     )
+    user_id = current_user.id
+    user_name = current_user.name
+    active_cfg = await run_in_threadpool(_load_active_ai_config, db, user_id)
+    # 느린 외부 호출(날씨·뉴스·AI) 전에 DB 연결을 먼저 돌려준다
+    await run_in_threadpool(db.close)
+
     # Fetch weather and news in parallel (each reuses per-user hourly SQLite DB cache)
     weather, news = await asyncio.gather(
         fetch_today_weather(
             city=city,
             client_ip=client_ip,
             force_refresh=False,
-            user_id=current_user.id,
+            user_id=user_id,
         ),
         fetch_today_news(
             force_refresh=False,
-            user_id=current_user.id,
+            user_id=user_id,
         ),
     )
 
-    active_cfg = _load_active_ai_config(db, current_user.id)
     with use_active_ai_config(active_cfg):
         result = await generate_secretary_greeting(
-            user_id=current_user.id,
-            user_name=current_user.name,
+            user_id=user_id,
+            user_name=user_name,
             weather=weather,
             news=news,
         )
 
     append_assistant_chat_messages(
-        current_user.id,
+        user_id,
         [{"role": "assistant", "content": result.greeting, "is_greeting": True}],
     )
     return result
@@ -114,36 +132,34 @@ async def chat_with_assistant(
         x_real_ip=request.headers.get("x-real-ip"),
         remote_host=request.client.host if request.client else None,
     )
+    user_id = current_user.id
+    user_name = current_user.name
+    service_names, active_cfg = await run_in_threadpool(_load_chat_context, db, user_id)
+    # 느린 외부 호출(날씨·뉴스·AI) 전에 DB 연결을 먼저 돌려준다
+    await run_in_threadpool(db.close)
+
     weather = await fetch_today_weather(
         city=payload.city,
         client_ip=client_ip,
         force_refresh=False,
-        user_id=current_user.id,
+        user_id=user_id,
     )
     news = await fetch_today_news(
         force_refresh=False,
-        user_id=current_user.id,
+        user_id=user_id,
     )
-    active_services = (
-        db.query(AIService.slug, AIService.name)
-        .filter(AIService.is_active.is_(True))
-        .order_by(AIService.default_order.asc())
-        .all()
-    )
-    service_names = [format_service_display_name(row[0], row[1]) for row in active_services]
 
     effective_history = list(payload.history)
     if not effective_history:
-        stored = read_assistant_chat_history(current_user.id)
+        stored = read_assistant_chat_history(user_id)
         effective_history = [
             ChatHistoryItem(role=m["role"], content=m["content"][:3000])
             for m in stored["messages"][-12:]
         ]
 
-    active_cfg = _load_active_ai_config(db, current_user.id)
     with use_active_ai_config(active_cfg):
         reply_resp = await generate_secretary_chat_reply(
-            user_name=current_user.name,
+            user_name=user_name,
             message=payload.message,
             history=effective_history,
             weather=weather,
@@ -152,7 +168,7 @@ async def chat_with_assistant(
         )
 
     saved = append_assistant_chat_messages(
-        current_user.id,
+        user_id,
         [
             {"role": "user", "content": payload.message.strip(), "is_greeting": False},
             {"role": "assistant", "content": reply_resp.reply, "is_greeting": False},
