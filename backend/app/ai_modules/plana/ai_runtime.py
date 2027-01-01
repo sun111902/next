@@ -9,6 +9,8 @@ from app.ai_modules.plana.models import Project
 from app.core.config import ENV_FILE, get_settings
 from app.core.service_model_specs import build_active_ai_config
 
+PLANA_AI_REQUEST_TIMEOUT_SECONDS = 20.0
+
 
 @dataclass
 class PlanaAIRuntime:
@@ -96,7 +98,11 @@ def get_plana_ai_runtime(core_db: Session, user_id: int) -> PlanaAIRuntime:
         mock=False,
         provider=provider,
         model=model,
-        client=OpenAI(**client_kwargs),
+        client=OpenAI(
+            **client_kwargs,
+            timeout=PLANA_AI_REQUEST_TIMEOUT_SECONDS,
+            max_retries=0,
+        ),
     )
 
 
