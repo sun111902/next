@@ -10,7 +10,7 @@ test.describe('PLANA App E2E Spec (app-16)', () => {
     resetTestDb();
   });
 
-  test('uses a mobile-friendly layout without horizontal page overflow', async ({
+  test('keeps the plan editor responsive on mobile without horizontal page overflow', async ({
     page,
     request,
   }) => {
@@ -40,6 +40,27 @@ test.describe('PLANA App E2E Spec (app-16)', () => {
       return app.scrollWidth > app.clientWidth + 1;
     });
     expect(hasHorizontalOverflow).toBe(false);
+
+    await page.locator('[data-testid="plana-app"] textarea').first().fill('사내 업무 절차 개선');
+    await page.getByRole('button', { name: '기획서 만들기' }).click();
+    await expect(page.getByTestId('plana-app')).toContainText('업무 절차 개선', {
+      timeout: 15000,
+    });
+    await page.getByRole('button', { name: '✎ 수정' }).click();
+    await expect(page.getByLabel('기획서 제목')).toBeVisible();
+    await expect(page.getByTestId('plana-editor-page')).toBeVisible();
+
+    const editorFitsViewport = await page.evaluate(() => {
+      const editor = document.querySelector('[data-testid="plana-editor-page"]');
+      return !!editor && editor.getBoundingClientRect().right <= window.innerWidth + 1;
+    });
+    expect(editorFitsViewport).toBe(true);
+
+    const editorHasHorizontalOverflow = await page.evaluate(() => {
+      const editor = document.querySelector('[data-testid="plana-editor-page"]');
+      return !editor || editor.scrollWidth > editor.clientWidth + 1;
+    });
+    expect(editorHasHorizontalOverflow).toBe(false);
   });
 
   test('mounts PLANA, generates a business plan, opens tabs, and opens AI Tutor', async ({

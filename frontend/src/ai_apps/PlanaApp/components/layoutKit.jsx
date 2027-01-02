@@ -258,10 +258,10 @@ export function InfoEdit({ items, onChange, renderValue }) {
           <span className="text-[11px] text-slate-300 px-1">칸 오른쪽 × 로 지울 수 있어요</span>
         </div>
       )}
-      <table className="w-full text-[12.5px] border-collapse">
+      <table className="w-full min-w-0 text-[12.5px] border-collapse">
         <tbody>
           {rows.map((pair, ri) => (
-            <tr key={ri}>
+            <tr key={ri} className="grid grid-cols-1 sm:table-row">
               {pair.map((it) => (
                 <PairEdit key={it.f} it={it} span={pair.length === 1 ? 3 : 1} showDel={sel}
                   onK={(v) => setItem(it.f, { k: v })} onDel={() => onChange(items.filter((x) => x.f !== it.f))}>
@@ -286,11 +286,11 @@ export function InfoEdit({ items, onChange, renderValue }) {
 function PairEdit({ it, span, onK, onDel, showDel, children }) {
   return (
     <>
-      <th className="w-28 bg-slate-50 border border-slate-200 px-2 py-1.5 align-top">
+      <th className="block w-full sm:table-cell sm:w-28 bg-slate-50 border border-slate-200 px-2 py-1.5 align-top">
         <input value={it.k} onChange={(e) => onK(e.target.value)} maxLength={LIM.LABEL} placeholder="이름"
           aria-label="정보표 이름" className={`${fld(!it.k.trim())} w-full font-bold`} />
       </th>
-      <td className="border border-slate-200 px-2 py-1.5 align-top" colSpan={span}>
+      <td className="block sm:table-cell border border-slate-200 px-2 py-1.5 align-top" colSpan={span}>
         <div className="flex items-start gap-1">
           <div className="flex-1 min-w-0">{children}</div>
           {showDel && (

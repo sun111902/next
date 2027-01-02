@@ -425,7 +425,7 @@ function PlanEditor({ project: p, draft, setDraft, errors = {}, onPageCount }) {
       )}
       {errors.layout && <div className="max-w-[860px] mx-auto mb-2"><Err text={errors.layout} /></div>}
 
-      <div className="relative bg-white rounded-[20px] border border-[#e5e1d8] shadow-sm px-4 sm:pl-14 sm:pr-12 py-6 sm:py-10 max-w-[860px] mx-auto">
+      <div data-testid="plana-editor-page" className="relative w-full min-w-0 bg-white rounded-[20px] border border-[#e5e1d8] shadow-sm px-4 sm:pl-14 sm:pr-12 py-6 sm:py-10 max-w-[860px] mx-auto">
         {/* 맨 위: 결재란 + 회사명 + 제목 */}
         <div className="pt-4 mb-6" style={{ borderTop: `3px solid ${ACCENT}` }}>
           <div className="flex justify-end mb-3">

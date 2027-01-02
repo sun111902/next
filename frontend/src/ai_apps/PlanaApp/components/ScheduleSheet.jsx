@@ -735,7 +735,7 @@ function ScheduleEditor({ project: p, draft, setDraft, errors = {}, onPageCount 
     )
     return (
       <div>
-        <div className="flex items-center gap-2 mb-1.5">
+        <div className="hidden sm:flex items-center gap-2 mb-1.5">
           {thIn('week', '!w-16')}
           {hasDates && thIn('period', '!w-[128px]')}
           {thIn('task', 'flex-1 min-w-0')}
@@ -747,27 +747,31 @@ function ScheduleEditor({ project: p, draft, setDraft, errors = {}, onPageCount 
             const range = hasDates ? weekRange(draft.start, Number(r.week)) : null
             return (
               <div key={r.id}>
-                <div className="flex items-center gap-2">
-                  <input value={r.week} onChange={(e) => setRow(i, { week: e.target.value })}
-                    inputMode="numeric" maxLength={2} aria-label={`${i + 1}번째 주차`} placeholder="주"
-                    className={`${fld(errors[`row${i}`] && /주차/.test(errors[`row${i}`]))} !w-16 text-center font-bold`} />
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-slate-200 p-2 sm:border-0 sm:p-0">
+                  <div className="flex items-center gap-2 sm:contents">
+                    <input value={r.week} onChange={(e) => setRow(i, { week: e.target.value })}
+                      inputMode="numeric" maxLength={2} aria-label={`${i + 1}번째 주차`} placeholder="주"
+                      className={`${fld(errors[`row${i}`] && /주차/.test(errors[`row${i}`]))} !w-16 shrink-0 text-center font-bold`} />
                   {hasDates && (
-                    <div className="w-[128px] shrink-0 text-center text-[12px] text-slate-500">
+                    <div className="min-w-0 flex-1 sm:flex-none sm:w-[128px] text-left sm:text-center text-[12px] text-slate-500">
                       {range ? `${md(range.from)} ~ ${md(range.to)}` : '-'}
                     </div>
                   )}
+                  </div>
                   <input value={r.task} onChange={(e) => setRow(i, { task: e.target.value })}
                     aria-label={`${i + 1}번째 일정 내용`} placeholder="이 주에 할 일을 적어 주세요"
-                    className={`${fld(errors[`row${i}`] && !/주차/.test(errors[`row${i}`]))} flex-1 min-w-0`} />
-                  <select value={r.status} onChange={(e) => setRow(i, { status: e.target.value })}
-                    aria-label={`${i + 1}번째 진행 상태`} className={`${fld(false)} shrink-0 w-[96px]`}>
+                    className={`${fld(errors[`row${i}`] && !/주차/.test(errors[`row${i}`]))} w-full sm:flex-1 min-w-0`} />
+                  <div className="flex items-center gap-2">
+                    <select value={r.status} onChange={(e) => setRow(i, { status: e.target.value })}
+                    aria-label={`${i + 1}번째 진행 상태`} className={`${fld(false)} w-full sm:shrink-0 sm:w-[96px]`}>
                     {STATUS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                  </select>
-                  <div className="flex gap-1 shrink-0 w-[116px]">
-                    <button type="button" className={iconBtn} onClick={() => addRow(i + 1)} disabled={draft.rows.length >= MAX_ROWS} aria-label="아래에 줄 추가" title="아래에 줄 추가">＋</button>
-                    <button type="button" className={iconBtn} onClick={() => move(i, -1)} disabled={i === 0} aria-label="위로">▲</button>
-                    <button type="button" className={iconBtn} onClick={() => move(i, 1)} disabled={i === draft.rows.length - 1} aria-label="아래로">▼</button>
-                    <button type="button" className={`${iconBtn} hover:!text-red-600`} onClick={() => del(i)} disabled={draft.rows.length <= 1} aria-label="줄 지우기">×</button>
+                    </select>
+                    <div className="flex gap-1 shrink-0 sm:w-[116px]">
+                      <button type="button" className={iconBtn} onClick={() => addRow(i + 1)} disabled={draft.rows.length >= MAX_ROWS} aria-label="아래에 줄 추가" title="아래에 줄 추가">＋</button>
+                      <button type="button" className={iconBtn} onClick={() => move(i, -1)} disabled={i === 0} aria-label="위로">▲</button>
+                      <button type="button" className={iconBtn} onClick={() => move(i, 1)} disabled={i === draft.rows.length - 1} aria-label="아래로">▼</button>
+                      <button type="button" className={`${iconBtn} hover:!text-red-600`} onClick={() => del(i)} disabled={draft.rows.length <= 1} aria-label="줄 지우기">×</button>
+                    </div>
                   </div>
                 </div>
                 <Err text={errors[`row${i}`]} />
@@ -828,7 +832,7 @@ function ScheduleEditor({ project: p, draft, setDraft, errors = {}, onPageCount 
       )}
       {errors.layout && <div className="max-w-[860px] mx-auto mb-2"><Err text={errors.layout} /></div>}
 
-      <div className="relative bg-white rounded-[20px] border border-[#e5e1d8] shadow-sm px-4 sm:pl-14 sm:pr-12 py-6 sm:py-10 max-w-[860px] mx-auto">
+      <div data-testid="plana-editor-page" className="relative w-full min-w-0 bg-white rounded-[20px] border border-[#e5e1d8] shadow-sm px-4 sm:pl-14 sm:pr-12 py-6 sm:py-10 max-w-[860px] mx-auto">
         {/* 머리글: 결재란 + 회사명 + 제목 */}
         <div className="pt-4 mb-6" style={{ borderTop: `3px solid ${ACCENT}` }}>
           <div className="flex justify-end mb-3">
