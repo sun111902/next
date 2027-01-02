@@ -111,9 +111,11 @@ def test_plana_service_registered_and_isolated_per_user(client):
 
 def test_plana_generation_falls_back_when_provider_rejects_the_key(client, monkeypatch):
     headers = _register_and_login(client, "plana_provider_failure")
+    request_options = {}
 
     class FailedCompletions:
         def create(self, **kwargs):
+            request_options.update(kwargs)
             raise OpenAIError("simulated authentication failure")
 
     runtime = SimpleNamespace(
@@ -134,6 +136,7 @@ def test_plana_generation_falls_back_when_provider_rejects_the_key(client, monke
     )
 
     assert response.status_code == 200
+    assert request_options["timeout"] == plana_projects.PLANA_GENERATION_TIMEOUT_SECONDS
     assert response.json()["generation_mode"] == "offline_fallback"
     assert response.json()["generation_error"] == "AI 요청 처리 중 오류가 발생했습니다. 백엔드 로그를 확인해 주세요."
     assert "고객 문의 처리 개선" in response.json()["overview"]

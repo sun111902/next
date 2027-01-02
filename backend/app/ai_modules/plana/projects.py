@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.ai_modules.plana.ai_runtime import (
     PLANA_AI_REQUEST_TIMEOUT_SECONDS,
+    PLANA_GENERATION_TIMEOUT_SECONDS,
     get_plana_ai_runtime,
     my_project,
 )
@@ -204,7 +205,7 @@ def build_offline_plan(text):
 
 def offline_fallback_reason(exc):
     if isinstance(exc, APITimeoutError):
-        return f"AI 응답이 {int(PLANA_AI_REQUEST_TIMEOUT_SECONDS)}초 안에 오지 않았습니다."
+        return f"AI 응답이 {int(PLANA_GENERATION_TIMEOUT_SECONDS)}초 안에 오지 않았습니다."
     if isinstance(exc, APIConnectionError):
         return "AI 서버에 연결할 수 없습니다. 백엔드 인터넷 연결을 확인해 주세요."
     if isinstance(exc, APIStatusError):
@@ -244,7 +245,8 @@ def generate(
             res = rt.client.chat.completions.create(
                 model=rt.model, response_format={"type": "json_object"}, temperature=0.6,
                 messages=[{"role": "system", "content": PLANNER_PROMPT + build_knowledge(text)},
-                          {"role": "user", "content": f"업무 요청 내용: {text}"}])
+                          {"role": "user", "content": f"업무 요청 내용: {text}"}],
+                timeout=PLANA_GENERATION_TIMEOUT_SECONDS)
             data = json.loads(res.choices[0].message.content)
             generation_mode = "ai"
         except (OpenAIError, json.JSONDecodeError) as exc:

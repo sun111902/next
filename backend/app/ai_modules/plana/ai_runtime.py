@@ -9,7 +9,8 @@ from app.ai_modules.plana.models import Project
 from app.core.config import ENV_FILE, get_settings
 from app.core.service_model_specs import build_active_ai_config
 
-PLANA_AI_REQUEST_TIMEOUT_SECONDS = 8.0
+PLANA_AI_REQUEST_TIMEOUT_SECONDS = 20.0
+PLANA_GENERATION_TIMEOUT_SECONDS = 8.0
 
 
 @dataclass

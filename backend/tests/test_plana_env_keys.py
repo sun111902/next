@@ -73,7 +73,8 @@ def test_runtime_uses_plana_key_and_model(monkeypatch):
     assert rt.mock is False and rt.model == "plana-model"
     assert made["api_key"] == "plana-key"
     assert made["timeout"] == ai_runtime.PLANA_AI_REQUEST_TIMEOUT_SECONDS
-    assert made["timeout"] < 10
+    assert made["timeout"] == 20
+    assert ai_runtime.PLANA_GENERATION_TIMEOUT_SECONDS < made["timeout"]
     assert made["max_retries"] == 0
 
 
