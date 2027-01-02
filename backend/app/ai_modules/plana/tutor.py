@@ -1,6 +1,7 @@
-import json, re
+import json, logging, re
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
+from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAIError
 from sqlalchemy.orm import Session
 
 from app.ai_modules.plana.ai_runtime import get_plana_ai_runtime, my_project
@@ -13,6 +14,7 @@ from app.db.database import get_db as get_core_db
 from app.models.user import User
 
 router = APIRouter(prefix="/tutor", tags=["plana-tutor"])
+logger = logging.getLogger(__name__)
 
 TUTOR_PROMPT = """너는 PLANA 의 AI 튜터이고, 회사 업무 기획서 작성을 돕는 기획 선배야.
 - 아래 [현재 기획서]에 적힌 내용만 근거로 그 기획서에 맞게 구체적으로 답해. 일반적인 말은 피해.
@@ -45,6 +47,8 @@ ALL_WORDS = {"", "전체", "전부", "모두", "일정", "항목", "다", "것"}
 
 # 부서 이름으로 인정하는 끝말 (이 중 하나로 끝나지 않으면 '팀'을 붙여요)
 DEPT_ENDINGS = ("팀", "부", "실", "본부", "센터", "처", "과")
+TOOL_TARGET_RE = re.compile(r"(?:일정|주차|담당자|담당|부서)")
+TOOL_ACTION_RE = re.compile(r"(?:추가|삭제|빼|제외|수정|변경|바꾸|고쳐|지워|넣어)")
 
 
 # ---------- AI 가 쓸 수 있는 도구 ----------
@@ -572,13 +576,36 @@ def tutor(
     context += build_knowledge(message, k=2, include_common=False)
 
     options = {}
-    if proj:
+    if proj and TOOL_TARGET_RE.search(message) and TOOL_ACTION_RE.search(message):
         options["tools"] = TOOLS                    # 기획서가 있을 때만 고치는 도구를 줘요
-    res = rt.client.chat.completions.create(
-        model=rt.model, temperature=0.4, **options,
-        messages=[{"role": "system", "content": TUTOR_PROMPT + context},
-                  *clean_history(req.history),
-                  {"role": "user", "content": message}])
+    try:
+        res = rt.client.chat.completions.create(
+            model=rt.model, temperature=0.4, **options,
+            messages=[{"role": "system", "content": TUTOR_PROMPT + context},
+                      *clean_history(req.history),
+                      {"role": "user", "content": message}])
+    except APITimeoutError as exc:
+        logger.warning("PLANA Tutor AI request timed out (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="AI 응답이 늦어 요청 시간이 초과됐어요. 잠시 뒤 다시 시도해 주세요.") from exc
+    except APIStatusError as exc:
+        logger.warning("PLANA Tutor AI request failed (HTTP %s)", exc.status_code)
+        if exc.status_code in (401, 403):
+            detail = "AI 인증 또는 모델 사용 권한을 확인해 주세요."
+        elif exc.status_code == 404:
+            detail = "선택한 AI 모델을 찾을 수 없어요. Model 설정에서 사용 가능한 모델을 선택해 주세요."
+        elif exc.status_code == 429:
+            detail = "AI 사용 한도에 도달했어요. 공급자 계정의 사용 한도나 결제를 확인해 주세요."
+        elif exc.status_code == 400:
+            detail = "선택한 모델이 Tutor 요청을 지원하지 않을 수 있어요. 도구 호출을 지원하는 모델인지 확인해 주세요."
+        else:
+            detail = f"AI 서비스 요청이 실패했어요 (HTTP {exc.status_code}). 잠시 뒤 다시 시도해 주세요."
+        raise HTTPException(status_code=502, detail=detail) from exc
+    except APIConnectionError as exc:
+        logger.warning("PLANA Tutor AI connection failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="AI 서버에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.") from exc
+    except OpenAIError as exc:
+        logger.warning("PLANA Tutor AI request failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="AI 요청 처리 중 오류가 발생했어요. Model 설정과 백엔드 로그를 확인해 주세요.") from exc
     msg = res.choices[0].message
     if msg.tool_calls:
         if not proj:

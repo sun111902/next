@@ -175,6 +175,96 @@ def test_tutor_does_not_edit_a_project_that_is_not_open(client):
     assert after["schedule"] == before["schedule"]
 
 
+def test_tutor_reports_provider_failures_without_returning_internal_error(client, monkeypatch):
+    from app.ai_modules.plana import tutor as plana_tutor
+
+    headers = _register_and_login(client, "plana_tutor_provider_failure")
+    generated = client.post(
+        "/api/plana/projects/generate",
+        json={"idea": "업무 운영 개선"},
+        headers=headers,
+    )
+    project_id = generated.json()["id"]
+
+    class FailedCompletions:
+        def create(self, **_kwargs):
+            raise OpenAIError("simulated provider failure")
+
+    runtime = SimpleNamespace(
+        mock=False,
+        model="test-model",
+        client=SimpleNamespace(
+            chat=SimpleNamespace(completions=FailedCompletions())
+        ),
+    )
+    monkeypatch.setattr(
+        plana_tutor, "get_plana_ai_runtime", lambda _core_db, _user_id: runtime
+    )
+
+    response = client.post(
+        "/api/plana/tutor/chat",
+        json={
+            "project_id": project_id,
+            "open_id": project_id,
+            "message": "소통 계획에 뭘 넣으면 좋을까?",
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 502
+    assert "Model 설정과 백엔드 로그" in response.json()["detail"]
+
+
+def test_tutor_only_sends_edit_tools_for_change_requests(client, monkeypatch):
+    from app.ai_modules.plana import tutor as plana_tutor
+
+    headers = _register_and_login(client, "plana_tutor_tool_scope")
+    generated = client.post(
+        "/api/plana/projects/generate",
+        json={"idea": "업무 운영 개선"},
+        headers=headers,
+    )
+    project_id = generated.json()["id"]
+    requests = []
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            requests.append(kwargs)
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content="검토 의견입니다.", tool_calls=None)
+                    )
+                ]
+            )
+
+    runtime = SimpleNamespace(
+        mock=False,
+        model="test-model",
+        client=SimpleNamespace(
+            chat=SimpleNamespace(completions=FakeCompletions())
+        ),
+    )
+    monkeypatch.setattr(
+        plana_tutor, "get_plana_ai_runtime", lambda _core_db, _user_id: runtime
+    )
+
+    for message in ("소통 계획에 뭘 넣으면 좋을까?", "8주차에 임원 보고 추가해줘"):
+        response = client.post(
+            "/api/plana/tutor/chat",
+            json={
+                "project_id": project_id,
+                "open_id": project_id,
+                "message": message,
+            },
+            headers=headers,
+        )
+        assert response.status_code == 200
+
+    assert "tools" not in requests[0]
+    assert requests[1]["tools"] == plana_tutor.TOOLS
+
+
 def test_tutor_saved_chats_are_private_and_cannot_be_deleted_by_another_user(client):
     owner = _register_and_login(client, "plana_chat_owner")
     other_user = _register_and_login(client, "plana_chat_other")
