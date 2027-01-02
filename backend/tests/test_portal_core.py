@@ -25,14 +25,15 @@ def _register_and_login(client, username: str, name: str, email: str, password: 
     return login.json()["access_token"], login.json()["user"]
 
 
-def test_config_rejects_placeholder_secrets():
-    with pytest.raises(ValidationError):
-        Settings(
-            _env_file=None,
-            OPENAI_API_KEY="sk-your-openai-api-key-here",
-            JWT_SECRET_KEY="valid-secret",
-            ADMIN_PASSWORD="valid-password",
-        )
+def test_config_allows_optional_openai_placeholder_but_rejects_required_secret_placeholders():
+    settings = Settings(
+        _env_file=None,
+        OPENAI_API_KEY="sk-your-openai-api-key-here",
+        JWT_SECRET_KEY="valid-secret",
+        ADMIN_PASSWORD="valid-password",
+    )
+    assert not settings.is_key_configured(settings.OPENAI_API_KEY)
+
     with pytest.raises(ValidationError):
         Settings(
             _env_file=None,

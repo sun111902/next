@@ -1,9 +1,32 @@
 import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   loginViaUI,
   registerUserViaApi,
   resetTestDb,
 } from '../../fixtures/auth.fixture';
+
+async function showCalendarMonth(page: Page, date: string) {
+  const targetMonth = Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+  const title = page.getByTestId('scheduler-calendar').locator('h2');
+
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const text = await title.innerText();
+    const match = text.match(/(\d{4})년\s+(\d{1,2})월/);
+    if (!match) {
+      throw new Error(`Unexpected scheduler calendar title: ${text}`);
+    }
+
+    const currentMonth = Number(match[1]) * 12 + Number(match[2]) - 1;
+    if (currentMonth === targetMonth) return;
+
+    await page
+      .getByRole('button', { name: currentMonth < targetMonth ? '다음 달' : '이전 달' })
+      .click();
+  }
+
+  throw new Error(`Scheduler calendar did not reach ${date.slice(0, 7)}`);
+}
 
 test.describe('Standalone AI Smart Memo Scheduler Spec (app-05)', () => {
   test.beforeEach(() => {
@@ -99,6 +122,7 @@ test.describe('Standalone AI Smart Memo Scheduler Spec (app-05)', () => {
     expect(new Set(statusBgColors).size).toBe(6);
 
     // 3) Check date-based tasks on scheduler calendar: click d1 -> shows 2 tasks (15:00 & 18:00)
+    await showCalendarMonth(page, d1);
     await page.getByTestId(`calendar-day-${d1}`).click();
     await expect(page.getByTestId('agenda-selected-date')).toContainText(d1);
     const agendaItems15 = page.locator('[data-testid="scheduler-day-agenda"] [data-testid^="agenda-item-"]');
